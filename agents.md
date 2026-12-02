@@ -43,6 +43,7 @@ Développer une application de bureau Windows moderne (WinUI 3 / Windows App SDK
 
 ## 📝 Historique des modifications
 
+- **2026-12-02 (v1.4.1)** : Passage de `NativeDialogHelper` en asynchrone (`PickFolderAsync`, `PickFileAsync`, `PickSaveFileAsync` via `TaskCompletionSource`) pour éviter le deadlock COM/Win32 sur le thread UI.
 - **2026-11-25** : Désactivation de `PublishTrimmed` dans `win-x64-singlefile.pubxml` (compatibilité XAML/WinRT WinUI 3, binaire final **95,47 Mo**).
 - **2026-11-25** : Passage en version **1.4.0**.
 - **2026-11-25** : Définition de `MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY` via `[ModuleInitializer]` dans `App.xaml.cs` pour corriger le crash au démarrage en mode Single-File.

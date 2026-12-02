@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using WinSymlinkFinder.Services;
 
 namespace WinSymlinkFinder.Helpers;
@@ -193,18 +194,48 @@ public static class NativeDialogHelper
     private static extern void CoTaskMemFree(IntPtr pv);
 
     private const int HRESULT_ERROR_CANCELLED = unchecked((int)0x800704C7);
+    private static int _isDialogOpen;
+
+    private static Task<string?> RunStaDialogAsync(Func<string?> action)
+    {
+        if (Interlocked.CompareExchange(ref _isDialogOpen, 1, 0) != 0)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        var tcs = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var staThread = new Thread(() =>
+        {
+            try
+            {
+                tcs.TrySetResult(action());
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetException(ex);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _isDialogOpen, 0);
+            }
+        });
+
+        staThread.SetApartmentState(ApartmentState.STA);
+        staThread.IsBackground = true;
+        staThread.Start();
+
+        return tcs.Task;
+    }
 
     /// <summary>
-    /// Ouvre la boîte de dialogue de sélection de dossier dans un thread STA dédié.
+    /// Ouvre la boîte de dialogue de sélection de dossier de façon asynchrone dans un thread STA dédié (sans bloquer le thread UI).
     /// Tente d'abord IFileOpenDialog, puis bascule sur SHBrowseForFolder uniquement en cas d'échec technique (et jamais si l'utilisateur annule).
     /// </summary>
-    public static string? PickFolder(IntPtr parentHwnd, string? initialFolder = null, string? title = "Sélectionner un dossier")
+    public static Task<string?> PickFolderAsync(IntPtr parentHwnd, string? initialFolder = null, string? title = "Sélectionner un dossier")
     {
-        string? result = null;
-
         AppLogService.Instance.LogInfo($"Demande de sélection de dossier. parentHwnd=0x{parentHwnd:X}, initialFolder='{initialFolder}'");
 
-        var staThread = new Thread(() =>
+        return RunStaDialogAsync(() =>
         {
             try
             {
@@ -214,14 +245,13 @@ public static class NativeDialogHelper
                 {
                     // L'utilisateur a explicitement cliqué sur Annuler ou fermé la boîte : arrêt immédiat
                     AppLogService.Instance.LogInfo("Sélection de dossier annulée par l'utilisateur.");
-                    return;
+                    return null;
                 }
 
                 if (path != null)
                 {
-                    result = path;
-                    AppLogService.Instance.LogInfo($"Dossier sélectionné via IFileOpenDialog : '{result}'");
-                    return;
+                    AppLogService.Instance.LogInfo($"Dossier sélectionné via IFileOpenDialog : '{path}'");
+                    return path;
                 }
             }
             catch (Exception ex)
@@ -232,28 +262,23 @@ public static class NativeDialogHelper
             // Tier 2 SHBrowseForFolder : exécuté uniquement en cas d'échec technique d'IFileOpenDialog (jamais en cas d'annulation)
             try
             {
-                result = ShowBrowseForFolderFallback(parentHwnd, title);
-                if (result != null)
+                string? fallbackPath = ShowBrowseForFolderFallback(parentHwnd, title);
+                if (fallbackPath != null)
                 {
-                    AppLogService.Instance.LogInfo($"Dossier sélectionné via SHBrowseForFolder : '{result}'");
+                    AppLogService.Instance.LogInfo($"Dossier sélectionné via SHBrowseForFolder : '{fallbackPath}'");
                 }
                 else
                 {
                     AppLogService.Instance.LogInfo("Sélection de dossier annulée par l'utilisateur (SHBrowseForFolder).");
                 }
+                return fallbackPath;
             }
             catch (Exception fallbackEx)
             {
                 AppLogService.Instance.LogError("Échec total des boîtes de dialogue de sélection de dossier.", fallbackEx);
+                return null;
             }
         });
-
-        staThread.SetApartmentState(ApartmentState.STA);
-        staThread.IsBackground = true;
-        staThread.Start();
-        staThread.Join();
-
-        return result;
     }
 
     private static (string? Path, bool IsCancelled) ShowFileOpenDialog(IntPtr parentHwnd, string? initialFolder, string? title)
@@ -347,14 +372,13 @@ public static class NativeDialogHelper
     }
 
     /// <summary>
-    /// Ouvre la boîte de dialogue native pour sélectionner un fichier existant dans un thread STA dédié.
+    /// Ouvre la boîte de dialogue native pour sélectionner un fichier existant de façon asynchrone dans un thread STA dédié.
     /// </summary>
-    public static string? PickFile(IntPtr parentHwnd, string? title = null, string? initialFolder = null)
+    public static Task<string?> PickFileAsync(IntPtr parentHwnd, string? title = null, string? initialFolder = null)
     {
-        string? result = null;
         AppLogService.Instance.LogInfo($"Demande de sélection de fichier. initialFolder='{initialFolder}'");
 
-        var staThread = new Thread(() =>
+        return RunStaDialogAsync(() =>
         {
             var dialog = (IFileOpenDialog)new FileOpenDialogRCW();
             try
@@ -382,7 +406,7 @@ public static class NativeDialogHelper
                 if (hr == HRESULT_ERROR_CANCELLED)
                 {
                     AppLogService.Instance.LogInfo("Sélection de fichier annulée par l'utilisateur.");
-                    return;
+                    return null;
                 }
 
                 if (hr != 0 && parentHwnd != IntPtr.Zero)
@@ -391,7 +415,7 @@ public static class NativeDialogHelper
                     if (hr == HRESULT_ERROR_CANCELLED)
                     {
                         AppLogService.Instance.LogInfo("Sélection de fichier annulée par l'utilisateur.");
-                        return;
+                        return null;
                     }
                 }
 
@@ -401,8 +425,8 @@ public static class NativeDialogHelper
                     if (item != null)
                     {
                         item.GetDisplayName(SIGDN.SIGDN_FILESYSPATH, out string path);
-                        result = path;
-                        AppLogService.Instance.LogInfo($"Fichier sélectionné : '{result}'");
+                        AppLogService.Instance.LogInfo($"Fichier sélectionné : '{path}'");
+                        return path;
                     }
                 }
             }
@@ -414,25 +438,19 @@ public static class NativeDialogHelper
             {
                 Marshal.ReleaseComObject(dialog);
             }
+
+            return null;
         });
-
-        staThread.SetApartmentState(ApartmentState.STA);
-        staThread.IsBackground = true;
-        staThread.Start();
-        staThread.Join();
-
-        return result;
     }
 
     /// <summary>
-    /// Ouvre la boîte de dialogue native pour enregistrer un fichier dans un thread STA dédié.
+    /// Ouvre la boîte de dialogue native pour enregistrer un fichier de façon asynchrone dans un thread STA dédié.
     /// </summary>
-    public static string? PickSaveFile(IntPtr parentHwnd, string extension, string filterName, string defaultFileName = "")
+    public static Task<string?> PickSaveFileAsync(IntPtr parentHwnd, string extension, string filterName, string defaultFileName = "")
     {
-        string? result = null;
         AppLogService.Instance.LogInfo($"Demande de sauvegarde de fichier. extension='{extension}', defaultFileName='{defaultFileName}'");
 
-        var staThread = new Thread(() =>
+        return RunStaDialogAsync(() =>
         {
             var dialog = (IFileSaveDialog)new FileSaveDialogRCW();
             IntPtr filterSpecPtr = IntPtr.Zero;
@@ -459,7 +477,7 @@ public static class NativeDialogHelper
                 if (hr == HRESULT_ERROR_CANCELLED)
                 {
                     AppLogService.Instance.LogInfo("Sauvegarde de fichier annulée par l'utilisateur.");
-                    return;
+                    return null;
                 }
 
                 if (hr != 0 && parentHwnd != IntPtr.Zero)
@@ -468,7 +486,7 @@ public static class NativeDialogHelper
                     if (hr == HRESULT_ERROR_CANCELLED)
                     {
                         AppLogService.Instance.LogInfo("Sauvegarde de fichier annulée par l'utilisateur.");
-                        return;
+                        return null;
                     }
                 }
 
@@ -478,8 +496,8 @@ public static class NativeDialogHelper
                     if (item != null)
                     {
                         item.GetDisplayName(SIGDN.SIGDN_FILESYSPATH, out string path);
-                        result = path;
-                        AppLogService.Instance.LogInfo($"Fichier de sauvegarde sélectionné : '{result}'");
+                        AppLogService.Instance.LogInfo($"Fichier de sauvegarde sélectionné : '{path}'");
+                        return path;
                     }
                 }
                 else
@@ -499,13 +517,8 @@ public static class NativeDialogHelper
                 }
                 Marshal.ReleaseComObject(dialog);
             }
+
+            return null;
         });
-
-        staThread.SetApartmentState(ApartmentState.STA);
-        staThread.IsBackground = true;
-        staThread.Start();
-        staThread.Join();
-
-        return result;
     }
 }

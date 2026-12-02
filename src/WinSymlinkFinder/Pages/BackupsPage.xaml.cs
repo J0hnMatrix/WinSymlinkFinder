@@ -38,7 +38,7 @@ public sealed partial class BackupsPage : Page
         try
         {
             string defaultName = $"sauvegardes_liens_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
-            string? file = NativeDialogHelper.PickSaveFile(App.MainWindowHandle, ".csv", "Fichier CSV", defaultName);
+            string? file = await NativeDialogHelper.PickSaveFileAsync(App.MainWindowHandle, ".csv", "Fichier CSV", defaultName);
             if (!string.IsNullOrEmpty(file))
             {
                 await ViewModel.ExportBackupsCsvAsync(file);

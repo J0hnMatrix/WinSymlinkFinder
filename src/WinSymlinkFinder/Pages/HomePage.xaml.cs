@@ -33,11 +33,11 @@ public sealed partial class HomePage : Page
         }
     }
 
-    private void BrowseFolder_Click(object sender, RoutedEventArgs e)
+    private async void BrowseFolder_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            string? folder = Helpers.NativeDialogHelper.PickFolder(App.MainWindowHandle, ViewModel.SelectedPath);
+            string? folder = await Helpers.NativeDialogHelper.PickFolderAsync(App.MainWindowHandle, ViewModel.SelectedPath);
             if (!string.IsNullOrEmpty(folder))
             {
                 DriveComboBox.SelectedItem = null;
@@ -58,7 +58,7 @@ public sealed partial class HomePage : Page
         try
         {
             string defaultName = $"liens_ntfs_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
-            string? file = Helpers.NativeDialogHelper.PickSaveFile(App.MainWindowHandle, ".csv", "Fichier CSV", defaultName);
+            string? file = await Helpers.NativeDialogHelper.PickSaveFileAsync(App.MainWindowHandle, ".csv", "Fichier CSV", defaultName);
             if (!string.IsNullOrEmpty(file))
             {
                 await ViewModel.ExportCsvAsync(file);
@@ -76,7 +76,7 @@ public sealed partial class HomePage : Page
         try
         {
             string defaultName = $"liens_ntfs_{DateTime.Now:yyyyMMdd_HHmmss}.json";
-            string? file = Helpers.NativeDialogHelper.PickSaveFile(App.MainWindowHandle, ".json", "Fichier JSON", defaultName);
+            string? file = await Helpers.NativeDialogHelper.PickSaveFileAsync(App.MainWindowHandle, ".json", "Fichier JSON", defaultName);
             if (!string.IsNullOrEmpty(file))
             {
                 await ViewModel.ExportJsonAsync(file);

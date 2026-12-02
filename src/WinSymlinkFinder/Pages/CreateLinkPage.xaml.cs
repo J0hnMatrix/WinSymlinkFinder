@@ -34,7 +34,7 @@ public sealed partial class CreateLinkPage : Page
         }
     }
 
-    private void BrowseTargetFolder_Click(object sender, RoutedEventArgs e)
+    private async void BrowseTargetFolder_Click(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -61,7 +61,7 @@ public sealed partial class CreateLinkPage : Page
                 }
             }
 
-            string? folder = NativeDialogHelper.PickFolder(App.MainWindowHandle, initial, "Sélectionner le dossier existant (source)");
+            string? folder = await NativeDialogHelper.PickFolderAsync(App.MainWindowHandle, initial, "Sélectionner le dossier existant (source)");
             if (!string.IsNullOrEmpty(folder))
             {
                 ViewModel.TargetPath = folder;
@@ -75,7 +75,7 @@ public sealed partial class CreateLinkPage : Page
         }
     }
 
-    private void BrowseTargetFile_Click(object sender, RoutedEventArgs e)
+    private async void BrowseTargetFile_Click(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -102,7 +102,7 @@ public sealed partial class CreateLinkPage : Page
                 }
             }
 
-            string? file = NativeDialogHelper.PickFile(App.MainWindowHandle, "Sélectionner le fichier existant (source)", initial);
+            string? file = await NativeDialogHelper.PickFileAsync(App.MainWindowHandle, "Sélectionner le fichier existant (source)", initial);
             if (!string.IsNullOrEmpty(file))
             {
                 ViewModel.TargetPath = file;
@@ -116,7 +116,7 @@ public sealed partial class CreateLinkPage : Page
         }
     }
 
-    private void BrowseLinkFolder_Click(object sender, RoutedEventArgs e)
+    private async void BrowseLinkFolder_Click(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -140,7 +140,7 @@ public sealed partial class CreateLinkPage : Page
                 }
             }
 
-            string? folder = NativeDialogHelper.PickFolder(App.MainWindowHandle, initial, "Choisir le dossier conteneur du nouveau lien");
+            string? folder = await NativeDialogHelper.PickFolderAsync(App.MainWindowHandle, initial, "Choisir le dossier conteneur du nouveau lien");
             if (!string.IsNullOrEmpty(folder))
             {
                 // Nom par défaut dérivé de la cible ou du lien actuel

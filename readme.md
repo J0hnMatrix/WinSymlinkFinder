@@ -120,6 +120,7 @@ Le binaire autonome est produit dans :
 
 ## 📝 Historique des modifications
 
+- **2026-12-02 (v1.4.1)** : Correction du freeze de l'interface lors de l'ouverture des sélecteurs de dossiers/fichiers (`NativeDialogHelper` rendu asynchrone via `TaskCompletionSource` sans `Thread.Join()` bloquant le thread UI WinUI 3).
 - **2026-11-25** : Désactivation de `PublishTrimmed` dans `win-x64-singlefile.pubxml` pour préserver les métadonnées XAML/WinRT de WinUI 3 (taille finale validée : **95,47 Mo**, soit **-67 %** par rapport aux 292,35 Mo initiaux).
 - **2026-11-25** : Passage en version **1.4.0** (.NET 11, optimisation Single-File, jonctions Win32 natives, scanner & sauvegardes optimisés).
 - **2026-11-25** : Correction du crash au démarrage en mode Single-File (`Microsoft.UI.Xaml.dll` / `0xc000027b`) en définissant `MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY` dans un `[ModuleInitializer]` de `App.xaml.cs`.
