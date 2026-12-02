@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 
@@ -12,7 +13,32 @@ public partial class App : Application
     [ModuleInitializer]
     internal static void InitializeWindowsAppRuntime()
     {
-        Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", AppContext.BaseDirectory);
+        string baseDir = AppContext.BaseDirectory;
+        Environment.SetEnvironmentVariable("MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY", baseDir);
+
+        // Si l'exécutable a été renommé (ex: WinSymlinkFinder_1.4.2.exe), MRT cherche <NomExe>.pri.
+        try
+        {
+            string? processPath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(processPath))
+            {
+                string exeName = Path.GetFileNameWithoutExtension(processPath);
+                if (!string.IsNullOrEmpty(exeName) &&
+                    !exeName.Equals("WinSymlinkFinder", StringComparison.OrdinalIgnoreCase))
+                {
+                    string sourcePri = Path.Combine(baseDir, "WinSymlinkFinder.pri");
+                    string targetPri = Path.Combine(baseDir, $"{exeName}.pri");
+                    if (File.Exists(sourcePri) && !File.Exists(targetPri))
+                    {
+                        File.Copy(sourcePri, targetPri, overwrite: false);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignorer si le dossier n'est pas accessible en écriture
+        }
     }
     private Window? _window;
 
